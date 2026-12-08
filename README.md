@@ -13,7 +13,7 @@ The specification is in [`docs/protocol-spec.md`](docs/protocol-spec.md). Every 
 | 1 | Protocol spec + bare-metal UART echo on the STM32 | ✅ done |
 | 2 | Command FSM in SystemVerilog (`rtl/`) | ✅ written, compiles; reset test passing |
 | 3 | Command parser + UART RX/TX in SystemVerilog | planned |
-| 4 | SystemVerilog testbench: one directed test per transition-table cell | in progress: reset test (REQ-S1) done |
+| 4 | SystemVerilog testbench: one directed test per transition-table cell | in progress: reset (REQ-S1) and IDLE→RUNNING (REQ-S2) done |
 | 5 | UVM environment (driver, monitor, scoreboard) + functional coverage | planned |
 
 **Phase 2: hardware (optional)**
@@ -24,7 +24,7 @@ The specification is in [`docs/protocol-spec.md`](docs/protocol-spec.md). Every 
 | 7 | Command parser + FSM in firmware | planned |
 | 8 | Python/pytest test harness over UART | planned |
 
-**What works today:** the board receives bytes on USART1 and sends each one straight back (echo), tested with a serial terminal at 115200 baud. The command FSM exists as RTL and compiles cleanly with Icarus Verilog and Verilator; its asynchronous reset (REQ-S1) is checked by a directed testbench; the state transitions are not tested yet.
+**What works today:** the board receives bytes on USART1 and sends each one straight back (echo), tested with a serial terminal at 115200 baud. The command FSM exists as RTL and compiles cleanly with Icarus Verilog and Verilator; its asynchronous reset (REQ-S1) is checked by a directed testbench; of the transition table (REQ-S2) only IDLE→RUNNING is tested so far.
 
 ## RTL
 
@@ -51,8 +51,9 @@ verilator --lint-only -Wall rtl/fsm_pkg.sv rtl/fsm.sv
 | Test | Requirement | What it checks |
 | --- | --- | --- |
 | Reset | REQ-S1 | `state` is IDLE 3 ns after reset goes high, before the first clock edge (proves the reset is asynchronous), and still IDLE one cycle after reset is released |
+| IDLE → RUNNING | REQ-S2 | From IDLE, a one-cycle `set_mode_run` pulse moves the FSM to RUNNING, and it stays RUNNING after the pulse ends |
 
-Checks use `!==`, so an unknown (`X`) state counts as a failure. Each failed check increments an error counter, and the test prints `PASS` only if the counter is 0. The test was also run against a deliberately broken FSM with a synchronous reset, and it reported FAIL as expected.
+Checks use `!==`, so an unknown (`X`) state counts as a failure. Each failed check increments an error counter, and the testbench prints `PASS` only if the counter is 0. Every test starts with its own reset, so one bug shows up in one test only. The testbench was also run against two deliberately broken FSMs (a synchronous reset, and IDLE→RUNNING removed); each was caught by the matching test only.
 
 Run:
 
