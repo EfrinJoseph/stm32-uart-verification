@@ -11,9 +11,9 @@ The specification is in [`docs/protocol-spec.md`](docs/protocol-spec.md). Every 
 | Step | Content | Status |
 | --- | --- | --- |
 | 1 | Protocol spec + bare-metal UART echo on the STM32 | ✅ done |
-| 2 | Command FSM in SystemVerilog (`rtl/`) | ✅ written, compiles; tests next |
+| 2 | Command FSM in SystemVerilog (`rtl/`) | ✅ written, compiles; reset test passing |
 | 3 | Command parser + UART RX/TX in SystemVerilog | planned |
-| 4 | SystemVerilog testbench: one directed test per transition-table cell | planned |
+| 4 | SystemVerilog testbench: one directed test per transition-table cell | in progress: reset test (REQ-S1) done |
 | 5 | UVM environment (driver, monitor, scoreboard) + functional coverage | planned |
 
 **Phase 2: hardware (optional)**
@@ -24,7 +24,7 @@ The specification is in [`docs/protocol-spec.md`](docs/protocol-spec.md). Every 
 | 7 | Command parser + FSM in firmware | planned |
 | 8 | Python/pytest test harness over UART | planned |
 
-**What works today:** the board receives bytes on USART1 and sends each one straight back (echo), tested with a serial terminal at 115200 baud. The command FSM exists as RTL and compiles cleanly with Icarus Verilog and Verilator; it has not been verified by tests yet.
+**What works today:** the board receives bytes on USART1 and sends each one straight back (echo), tested with a serial terminal at 115200 baud. The command FSM exists as RTL and compiles cleanly with Icarus Verilog and Verilator; its asynchronous reset (REQ-S1) is checked by a directed testbench; the state transitions are not tested yet.
 
 ## RTL
 
@@ -42,6 +42,22 @@ Compile check:
 ```
 iverilog -g2012 rtl/fsm_pkg.sv rtl/fsm.sv
 verilator --lint-only -Wall rtl/fsm_pkg.sv rtl/fsm.sv
+```
+
+## Testbench
+
+`tb/tb_fsm.sv` is a plain SystemVerilog testbench (no UVM yet) for the command FSM.
+
+| Test | Requirement | What it checks |
+| --- | --- | --- |
+| Reset | REQ-S1 | `state` is IDLE 3 ns after reset goes high, before the first clock edge (proves the reset is asynchronous), and still IDLE one cycle after reset is released |
+
+Checks use `!==`, so an unknown (`X`) state counts as a failure. Each failed check increments an error counter, and the test prints `PASS` only if the counter is 0. The test was also run against a deliberately broken FSM with a synchronous reset, and it reported FAIL as expected.
+
+Run:
+
+```
+iverilog -g2012 -o sim rtl/fsm_pkg.sv rtl/fsm.sv tb/tb_fsm.sv && vvp sim
 ```
 
 ## Firmware
