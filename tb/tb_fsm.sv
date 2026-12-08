@@ -10,41 +10,41 @@ module tb_fsm;
     fsm dut (.*);
     always #5 clk = ~clk;
 
+    // ---------- Tasks: declared ONCE, at module level ----------
+    task do_reset();
+        reset = 1;
+        @(negedge clk);
+        reset = 0;
+        @(negedge clk);                       // ends in IDLE, at a negedge
+    endtask
+
+    task check_state(input state_t expected, input string label);
+        if (state !== expected) begin
+            $error("%s: expected %b, got %b", label, expected, state);
+            errors++;
+        end
+    endtask
+
+    // ---------- Tests: tasks are CALLED here ----------
     initial begin
-        // ---- Test 1: REQ-S1, asynchronous reset to IDLE ----
+        // Test 1: REQ-S1, asynchronous reset to IDLE
         reset = 1;
         #3;                                   // before the first posedge
-        if (state !== IDLE) begin
-            $error("REQ-S1 during reset: expected IDLE, got %b", state);
-            errors++;
-        end
+        check_state(IDLE, "REQ-S1 during reset");
         reset = 0;
         @(negedge clk);
-        if (state !== IDLE) begin
-            $error("REQ-S1 after release: expected IDLE, got %b", state);
-            errors++;
-        end
+        check_state(IDLE, "REQ-S1 after release");
 
-        // ---- Test 2: REQ-S2, IDLE -> RUNNING on SET_MODE RUN ----
-        reset = 1;                            // own start state, independent of test 1
+        // Test 2: REQ-S2, IDLE -> RUNNING on SET_MODE RUN
+        do_reset();
+        set_mode_run = 1;
         @(negedge clk);
-        reset = 0;
-        @(negedge clk);                       // now in IDLE, at a negedge
-
-        set_mode_run = 1;                     // one-cycle pulse
-        @(negedge clk);
-        if (state !== RUNNING) begin
-            $error("REQ-S2 IDLE->RUNNING: expected RUNNING, got %b", state);
-            errors++;
-        end
+        check_state(RUNNING, "REQ-S2 IDLE->RUNNING");
         set_mode_run = 0;
         @(negedge clk);
-        if (state !== RUNNING) begin
-            $error("REQ-S2 IDLE->RUNNING: expected to stay RUNNING after pulse, got %b", state);
-            errors++;
-        end
+        check_state(RUNNING, "REQ-S2 IDLE->RUNNING, stays after pulse");
 
-        // ---- Summary ----
+        // Summary
         if (errors == 0) $display("PASS: all FSM tests");
         else             $display("FAIL: %0d errors", errors);
         $finish;

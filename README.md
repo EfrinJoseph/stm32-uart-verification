@@ -53,7 +53,7 @@ verilator --lint-only -Wall rtl/fsm_pkg.sv rtl/fsm.sv
 | Reset | REQ-S1 | `state` is IDLE 3 ns after reset goes high, before the first clock edge (proves the reset is asynchronous), and still IDLE one cycle after reset is released |
 | IDLE → RUNNING | REQ-S2 | From IDLE, a one-cycle `set_mode_run` pulse moves the FSM to RUNNING, and it stays RUNNING after the pulse ends |
 
-Checks use `!==`, so an unknown (`X`) state counts as a failure. Each failed check increments an error counter, and the testbench prints `PASS` only if the counter is 0. Every test starts with its own reset, so one bug shows up in one test only. The testbench was also run against two deliberately broken FSMs (a synchronous reset, and IDLE→RUNNING removed); each was caught by the matching test only.
+Checks use `!==`, so an unknown (`X`) state counts as a failure. Each failed check increments an error counter, and the testbench prints `PASS` only if the counter is 0. Two tasks keep the tests short: `do_reset()` (reset, release, end on a falling clock edge in IDLE) and `check_state(expected, label)` (compares `state` with the expected value and reports the label on failure). Every test starts with its own reset, so one bug shows up in one test only. The testbench was also run against two deliberately broken FSMs (a synchronous reset, and IDLE→RUNNING removed); each was caught by the matching test only.
 
 Run:
 
